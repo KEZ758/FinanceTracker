@@ -28,6 +28,10 @@ public class CategoryService {
         return categoryRepository.save(category);
     }
 
+    public Optional<Category> findByIdAndUserOrSystem(Long id, User user) {
+        return categoryRepository.findByIdAndUser(id,user);
+    }
+
     public Optional<Category> findById(Long id) {
         return categoryRepository.findById(id);
     }

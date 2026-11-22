@@ -3,6 +3,7 @@ package kz.KEZ.FinanceTracker.service;
 import kz.KEZ.FinanceTracker.dto.CategoryInfo;
 import kz.KEZ.FinanceTracker.dto.TransactionDTO;
 import kz.KEZ.FinanceTracker.dto.TransactionResponseDTO;
+import kz.KEZ.FinanceTracker.exception.ResourceNotFoundException;
 import kz.KEZ.FinanceTracker.models.Category;
 import kz.KEZ.FinanceTracker.models.Transaction;
 import kz.KEZ.FinanceTracker.models.User;
@@ -12,7 +13,9 @@ import kz.KEZ.FinanceTracker.repositories.UserRepository;
 
 import kz.KEZ.FinanceTracker.repositories.WalletsRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -37,11 +40,16 @@ public class TransactionService {
     @Transactional
     public TransactionResponseDTO createTransaction(User user, TransactionDTO transactionDTO) {
 
-        Category category = categoryService.findById(transactionDTO.getCategory())
-                .orElseThrow(() -> new RuntimeException("Категория не найдена с ID: " + transactionDTO.getCategory()));
+        if (transactionDTO.getAmount() == null || transactionDTO.getAmount().compareTo(BigDecimal.ZERO) <= 0) {
+            throw new IllegalArgumentException("Сумма транзакции должна быть больше нуля");
+        }
 
-        Wallet wallet = walletRepository.findById(transactionDTO.getWalletId())
-                .orElseThrow(() -> new RuntimeException("Кошелек не найден с ID: " + transactionDTO.getWalletId()));
+        Category category = categoryService.findByIdAndUserOrSystem(transactionDTO.getCategory(), user)
+                .orElseThrow(() -> new ResourceNotFoundException("Категория не найдена с ID: " + transactionDTO.getCategory()));
+
+
+        Wallet wallet = walletRepository.findByIdAndUser(transactionDTO.getWalletId(), user)
+                .orElseThrow(() -> new ResourceNotFoundException("Кошелек не найден с ID: " +  transactionDTO.getWalletId()));
 
         Transaction transaction = new Transaction();
         transaction.setAmount(transactionDTO.getAmount().setScale(2, RoundingMode.HALF_UP));
@@ -58,38 +66,16 @@ public class TransactionService {
     }
 
     @Transactional
-    public void deleteTransaction(Long id) {
-        User currentUser = transactionRepository.findByUser();
-        transactionRepository.deleteById(id);
+    public void deleteTransaction(User user, Long transactionId) {
+        Transaction transaction = transactionRepository.findByIdAndUser(transactionId, user)
+                .orElseThrow(() -> new ResourceNotFoundException("Транзакция не найдена с ID: " + transactionId));
+
+        transactionRepository.delete(transaction);
     }
 
-    public List<TransactionResponseDTO> getUserTransactions(User user) {
-
-
-        List<Transaction> transactions = transactionRepository.findByUser(user);
-
-        return transactions.stream()
-                .map(this::mapToResponseDTO)
-                .toList();
-    }
-
-    private TransactionResponseDTO mapToResponseDTO(Transaction transaction) {
-        TransactionResponseDTO responseDTO = new TransactionResponseDTO();
-
-        responseDTO.setId(transaction.getId());
-        responseDTO.setAmount(transaction.getAmount());
-        responseDTO.setType(transaction.getType());
-        responseDTO.setDate(transaction.getDate());
-
-        CategoryInfo categoryInfo = new CategoryInfo();
-        categoryInfo.setId(transaction.getCategory().getId());
-        categoryInfo.setName(transaction.getCategory().getName());
-        responseDTO.setCategory(categoryInfo);
-
-        responseDTO.setWalletId(transaction.getWallet().getId());
-        responseDTO.setWalletName(transaction.getWallet().getName());
-
-        return responseDTO;
+    public Page<TransactionResponseDTO> getUserTransactions(User user, Pageable pageable) {
+        return transactionRepository.findByUserOrderByDateDescIdDesc(user, pageable)
+                .map(this::mapToResponseDTO);
     }
 
     public BigDecimal getBalance(User user) {
@@ -155,5 +141,23 @@ public class TransactionService {
         LocalDate today = LocalDate.now();
         LocalDateTime from = today.withDayOfMonth(1).atStartOfDay();
         return transactionRepository.sumExpenses(user, from, from.plusMonths(1));
+    }
+
+    private TransactionResponseDTO mapToResponseDTO(Transaction transaction) {
+        TransactionResponseDTO responseDTO = new TransactionResponseDTO();
+        responseDTO.setId(transaction.getId());
+        responseDTO.setAmount(transaction.getAmount());
+        responseDTO.setType(transaction.getType());
+        responseDTO.setDate(transaction.getDate());
+
+        CategoryInfo categoryInfo = new CategoryInfo();
+        categoryInfo.setId(transaction.getCategory().getId());
+        categoryInfo.setName(transaction.getCategory().getName());
+        responseDTO.setCategory(categoryInfo);
+
+        responseDTO.setWalletId(transaction.getWallet().getId());
+        responseDTO.setWalletName(transaction.getWallet().getName());
+
+        return responseDTO;
     }
 }

@@ -4,6 +4,7 @@ import kz.KEZ.FinanceTracker.dto.TransactionDTO;
 import kz.KEZ.FinanceTracker.models.Transaction;
 import kz.KEZ.FinanceTracker.models.User;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -16,8 +17,12 @@ import java.util.Optional;
 
 public interface TransactionRepository extends JpaRepository<Transaction, Long> {
     List<Transaction> findByUser(User user);
+    List<Transaction> findByUserAndDate(User user, LocalDate date);
+    Optional<Transaction> findByIdAndUser(Long id, User user);
 
     List<Transaction> findByWalletId(Long walletId);
+
+    List<Transaction> findByUserOrderByDateDescIdDesc(User user, Pageable pageable);
 
     @Query("""
     select coalesce(sum(t.amount), 0) from Transaction t

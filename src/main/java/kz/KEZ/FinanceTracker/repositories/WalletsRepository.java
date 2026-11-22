@@ -14,5 +14,5 @@ public interface WalletsRepository extends JpaRepository<Wallet, Long> {
     List<Wallet> findByUser(User user);
     List<Wallet> findByUserId(Long id);
 
-    List<Wallet> findByIdAndUser(Long id, User user);
+    Optional<Wallet> findByIdAndUser(Long id, User user);
 }
