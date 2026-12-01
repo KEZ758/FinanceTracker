@@ -1,5 +1,6 @@
 package kz.KEZ.FinanceTracker.service;
 
+import jakarta.transaction.Transactional;
 import kz.KEZ.FinanceTracker.models.Category;
 import kz.KEZ.FinanceTracker.models.User;
 import kz.KEZ.FinanceTracker.repositories.CategoryRepository;
@@ -28,11 +29,18 @@ public class CategoryService {
         return categoryRepository.save(category);
     }
 
-    public Optional<Category> findByIdAndUserOrSystem(Long id, User user) {
-        return categoryRepository.findByIdAndUser(id,user);
+    public Optional<Category> findByIdAndUserOrSystem(Long categoryId, User user) {
+        return categoryRepository.findById(categoryId)
+                .filter(c -> c.getUser() == null || c.getUser().getId().equals(user.getId()));
     }
 
     public Optional<Category> findById(Long id) {
         return categoryRepository.findById(id);
+    }
+
+    @Transactional
+    public Category getOrCreateSystemCategory(String name) {
+        return categoryRepository.findByNameAndUserIsNull(name)
+                .orElseGet(() -> categoryRepository.save(new Category(name, null)));
     }
 }

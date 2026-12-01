@@ -79,51 +79,36 @@ public class TransactionService {
     }
 
     public BigDecimal getBalance(User user) {
-        List<Wallet> wallets = walletRepository.findByUser(user);
-
-        BigDecimal totalBalance = BigDecimal.ZERO;
-        for (Wallet wallet : wallets) {
-            totalBalance = totalBalance.add(calculateWalletBalance(wallet.getId()));
-        }
-
-        return totalBalance;
+        return transactionRepository.calculateTotalBalanceByUser(user);
     }
 
-    public BigDecimal calculateWalletBalance(Long walletId) {
-        List<Transaction> transactions = transactionRepository.findByWalletId(walletId);
+    public BigDecimal calculateWalletBalance(User user, Long walletId) {
 
-        return transactions.stream()
-                .map(t -> {
-                    if ("INCOME".equalsIgnoreCase(t.getType())) {
-                        return t.getAmount();
-                    } else {
-                        return t.getAmount().negate();
-                    }
-                })
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        Wallet wallet = walletRepository.findByIdAndUser(walletId, user)
+                .orElseThrow(() -> new ResourceNotFoundException("Кошелек не найден с ID: " + walletId));
+
+        return transactionRepository.calculateBalanceByWallet(wallet);
     }
 
     @Transactional
     public void recordInitialDeposit(Long userId, Long walletId, BigDecimal amount) {
-        final Long INITIAL_DEPOSIT_CATEGORY_ID = 1L;
 
-        User user = userRepository.findById(userId)
-                .orElseThrow(() -> new RuntimeException("Пользователь не найден"));
-
-        Wallet wallet = walletRepository.findById(walletId)
-                .orElseThrow(() -> new RuntimeException("Кошелек не найден с ID: " + walletId));
-
-        Optional<Category> initialDepositCategory = categoryService.findById(INITIAL_DEPOSIT_CATEGORY_ID);
-
-        if (initialDepositCategory.isEmpty()) {
-            System.err.println("WARN: System Category for Initial Deposit not found (ID=1). Skipping initial transaction.");
+        if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
             return;
         }
+
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Пользователь не найден"));
+
+        Wallet wallet = walletRepository.findById(walletId)
+                .orElseThrow(() -> new ResourceNotFoundException("Кошелек не найден с ID: " + walletId));
+
+        Category initialDepositCategory = categoryService.getOrCreateSystemCategory("Начальный баланс");
 
         Transaction transaction = new Transaction();
         transaction.setUser(user);
         transaction.setWallet(wallet);
-        transaction.setCategory(initialDepositCategory.get());
+        transaction.setCategory(initialDepositCategory);
         transaction.setAmount(amount.setScale(2, RoundingMode.HALF_UP));
         transaction.setType("INCOME");
         transaction.setDate(LocalDateTime.now());
@@ -134,7 +119,9 @@ public class TransactionService {
     public List<TransactionResponseDTO> getRecent(User user, int limit) {
         return transactionRepository
                 .findByUserOrderByDateDescIdDesc(user, PageRequest.of(0, limit))
-                .stream().map(this::mapToResponseDTO).toList();
+                .stream()
+                .map(this::mapToResponseDTO)
+                .toList();
     }
 
     public BigDecimal getMonthExpenses(User user) {

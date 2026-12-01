@@ -12,4 +12,6 @@ import java.util.Optional;
 public interface CategoryRepository extends JpaRepository<Category, Long> {
     List<Category> findAllByUserIsNullOrUser(User user);
     Optional<Category> findByIdAndUser(Long id, User user);
+
+    Optional<Category> findByNameAndUserIsNull(String name);
 }
