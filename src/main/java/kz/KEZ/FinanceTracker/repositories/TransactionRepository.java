@@ -37,7 +37,7 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long> 
 
     @Query("""
     SELECT COALESCE(SUM(
-        CASE WHEN t.type = kz.KEZ.FinanceTracker.models.TransactionType.INCOME 
+        CASE WHEN UPPER(t.type) = 'INCOME' 
              THEN t.amount 
              ELSE -t.amount 
         END
@@ -49,7 +49,7 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long> 
 
     @Query("""
     SELECT COALESCE(SUM(
-        CASE WHEN t.type = kz.KEZ.FinanceTracker.models.TransactionType.INCOME 
+        CASE WHEN UPPER(t.type) = 'INCOME' 
              THEN t.amount 
              ELSE -t.amount 
         END

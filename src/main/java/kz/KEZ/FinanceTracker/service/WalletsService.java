@@ -3,11 +3,13 @@ package kz.KEZ.FinanceTracker.service;
 
 import kz.KEZ.FinanceTracker.dto.WalletCreateDTO;
 import kz.KEZ.FinanceTracker.dto.WalletResponseDTO;
+import kz.KEZ.FinanceTracker.exception.ResourceNotFoundException;
 import kz.KEZ.FinanceTracker.models.User;
 import kz.KEZ.FinanceTracker.models.Wallet;
 import kz.KEZ.FinanceTracker.repositories.UserRepository;
 import kz.KEZ.FinanceTracker.repositories.WalletsRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
@@ -28,7 +30,9 @@ public class WalletsService {
         dto.setId(wallet.getId());
         dto.setName(wallet.getName());
 
-        BigDecimal balance = transactionService.calculateWalletBalance(wallet.getId());
+        User user = getCurrentUser();
+
+        BigDecimal balance = transactionService.calculateWalletBalance(user, wallet.getId());
         dto.setCurrentBalance(balance);
 
         return dto;
@@ -69,5 +73,11 @@ public class WalletsService {
     public Wallet findById(Long walletId) {
         return walletsRepository.findById(walletId)
                 .orElseThrow(() -> new RuntimeException("Wallet not found with id: " + walletId));
+    }
+
+    private User getCurrentUser() {
+        String email = SecurityContextHolder.getContext().getAuthentication().getName();
+        return userRepository.findByEmail(email)
+                .orElseThrow(() -> new ResourceNotFoundException("Пользователь не найден: " + email));
     }
 }
